@@ -10,19 +10,35 @@ import { Profile } from './profile/profile.entity';
 import { Experience } from './experience/experience.entity';
 import { experienceModelStub } from './test/stubs';
 
-describe('bootstrap (integration)', () => {
-	it('listens on 0.0.0.0 at the PORT from the environment', async () => {
-		const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-			.overrideProvider(Sequelize)
-			.useValue({ define: jest.fn(), authenticate: jest.fn() })
-			.overrideProvider(getModelToken(Profile))
-			.useValue({ sync: jest.fn() })
-			.overrideProvider(getModelToken(Experience))
-			.useValue(experienceModelStub())
-			.compile();
+const bootApp = async () => {
+	const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+		.overrideProvider(Sequelize)
+		.useValue({ define: jest.fn(), authenticate: jest.fn() })
+		.overrideProvider(getModelToken(Profile))
+		.useValue({ sync: jest.fn() })
+		.overrideProvider(getModelToken(Experience))
+		.useValue(experienceModelStub())
+		.compile();
 
-		const app = configureApp(moduleRef.createNestApplication());
-		setupSwagger(app);
+	const app = configureApp(moduleRef.createNestApplication());
+	setupSwagger(app);
+	return app;
+};
+
+describe('bootstrap (integration)', () => {
+	const originalSwaggerEnabled = process.env.SWAGGER_ENABLED;
+
+	afterEach(() => {
+		if (originalSwaggerEnabled === undefined) {
+			delete process.env.SWAGGER_ENABLED;
+		} else {
+			process.env.SWAGGER_ENABLED = originalSwaggerEnabled;
+		}
+	});
+
+	it('listens on 0.0.0.0 at the PORT from the environment', async () => {
+		process.env.SWAGGER_ENABLED = 'true';
+		const app = await bootApp();
 		const { port, host } = getListenTarget();
 		await app.listen(port, host);
 
@@ -71,6 +87,26 @@ describe('bootstrap (integration)', () => {
 		});
 
 		await app.close();
+	}, 30000);
+
+	it('hides Swagger UI and the OpenAPI JSON when SWAGGER_ENABLED is not set', async () => {
+		delete process.env.SWAGGER_ENABLED;
+		const app = await bootApp();
+		await app.listen(9152, '127.0.0.1');
+
+		try {
+			const ui = await fetch('http://127.0.0.1:9152/api-docs');
+			expect(ui.status).toBe(404);
+			expect(await ui.text()).not.toContain('Swagger UI');
+
+			const docsJson = await fetch('http://127.0.0.1:9152/api-docs-json');
+			expect(docsJson.status).toBe(404);
+
+			const hello = await fetch('http://127.0.0.1:9152/api/v1/hello');
+			expect(hello.status).toBe(200);
+		} finally {
+			await app.close();
+		}
 	}, 30000);
 
 	it('getListenTarget falls back to 9000 without PORT', () => {

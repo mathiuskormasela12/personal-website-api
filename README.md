@@ -41,6 +41,14 @@ on `0.0.0.0`. When `PORT` is unset (or invalid), it falls back to `9000`.
 
 Interactive Swagger UI at [`/api-docs`](http://localhost:9000/api-docs) — the OpenAPI JSON lives at [`/api-docs-json`](http://localhost:9000/api-docs-json). With the default `PORT` (9000), that's http://localhost:9000/api-docs.
 
+Swagger is **off by default**, so it is never public by mistake. Both pages return `404` until you turn it on. To turn it on (for example on your own machine), set this in `.env`:
+
+```bash
+SWAGGER_ENABLED=true
+```
+
+Leave `SWAGGER_ENABLED` unset or empty in production. A value other than `true`, `false` or empty (for example `yes`) stops the API at boot with a validation error.
+
 Protected routes expect the JWT in an `x-access-token` header — in Swagger UI, click **Authorize** and paste the token from the login response.
 
 ## Run With Docker Compose

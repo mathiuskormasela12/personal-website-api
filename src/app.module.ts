@@ -19,6 +19,7 @@ import { NodemailerModule } from './nodemailer/nodemailer.module';
 import { HeroModule } from './hero/hero.module';
 import { ProfileModule } from './profile/profile.module';
 import { ExperienceModule } from './experience/experience.module';
+import { HelloModule } from './hello/hello.module';
 
 @Module({
 	imports: [
@@ -69,6 +70,7 @@ import { ExperienceModule } from './experience/experience.module';
 		NodemailerModule,
 		ResponseModule,
 		DatabaseModule,
+		HelloModule,
 	],
 })
 export class AppModule {}

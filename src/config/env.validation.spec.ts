@@ -73,6 +73,29 @@ describe('envValidationSchema', () => {
 		}
 	});
 
+	it.each(['true', 'false', 'TRUE', ''])(
+		'accepts SWAGGER_ENABLED "%s"',
+		(value) => {
+			const { error } = validate({ ...requiredVars, SWAGGER_ENABLED: value });
+			expect(error).toBeUndefined();
+		},
+	);
+
+	it('accepts SWAGGER_ENABLED that is not set', () => {
+		const { error, value } = validate({ ...requiredVars });
+		expect(error).toBeUndefined();
+		expect(value.SWAGGER_ENABLED).toBeUndefined();
+	});
+
+	it.each(['yes', 'on', 'enabled'])(
+		'rejects the bad SWAGGER_ENABLED value "%s"',
+		(value) => {
+			const { error } = validate({ ...requiredVars, SWAGGER_ENABLED: value });
+			expect(error).toBeDefined();
+			expect(error.details.map((d) => d.path[0])).toContain('SWAGGER_ENABLED');
+		},
+	);
+
 	it('rejects a malformed port', () => {
 		const { error } = validate({ ...requiredVars, PORT: 'not-a-port' });
 		expect(error).toBeDefined();

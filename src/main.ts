@@ -43,8 +43,16 @@ export function validationExceptionFactory(errors: ValidationError[]) {
 	);
 }
 
-/** OpenAPI docs + Swagger UI at /api-docs (spec at /api-docs-json). */
+export function isSwaggerEnabled(): boolean {
+	return process.env.SWAGGER_ENABLED?.trim().toLowerCase() === 'true';
+}
+
+/** OpenAPI docs + Swagger UI at /api-docs (spec at /api-docs-json), only when SWAGGER_ENABLED is true. */
 export function setupSwagger(app: INestApplication): void {
+	if (!isSwaggerEnabled()) {
+		return;
+	}
+
 	const document = SwaggerModule.createDocument(
 		app,
 		new DocumentBuilder()

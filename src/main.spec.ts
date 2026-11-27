@@ -33,3 +33,39 @@ describe('getListenTarget', () => {
 		});
 	});
 });
+
+describe('isSwaggerEnabled', () => {
+	const original = process.env.SWAGGER_ENABLED;
+
+	afterEach(() => {
+		if (original === undefined) {
+			delete process.env.SWAGGER_ENABLED;
+		} else {
+			process.env.SWAGGER_ENABLED = original;
+		}
+	});
+
+	it('is off when SWAGGER_ENABLED is not set', async () => {
+		delete process.env.SWAGGER_ENABLED;
+		const { isSwaggerEnabled } = await import('./main');
+		expect(isSwaggerEnabled()).toBe(false);
+	});
+
+	it.each(['', 'false', 'FALSE', '0', 'yes', 'on'])(
+		'is off when SWAGGER_ENABLED is "%s"',
+		async (value) => {
+			process.env.SWAGGER_ENABLED = value;
+			const { isSwaggerEnabled } = await import('./main');
+			expect(isSwaggerEnabled()).toBe(false);
+		},
+	);
+
+	it.each(['true', 'TRUE', 'True', ' true '])(
+		'is on when SWAGGER_ENABLED is "%s"',
+		async (value) => {
+			process.env.SWAGGER_ENABLED = value;
+			const { isSwaggerEnabled } = await import('./main');
+			expect(isSwaggerEnabled()).toBe(true);
+		},
+	);
+});

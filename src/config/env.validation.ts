@@ -17,6 +17,7 @@ export const envValidationSchema = Joi.object({
 				? value
 				: helpers.error('any.invalid'),
 		),
+	SWAGGER_ENABLED: Joi.boolean().allow('').optional(),
 
 	// Database (MySQL) — required, the app cannot run without it
 	DB_HOST: Joi.string().required(),
