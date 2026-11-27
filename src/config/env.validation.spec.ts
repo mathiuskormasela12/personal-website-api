@@ -96,6 +96,37 @@ describe('envValidationSchema', () => {
 		},
 	);
 
+	it.each(['true', 'false', 'TRUE', ''])(
+		'accepts REGISTRATION_ENABLED "%s"',
+		(value) => {
+			const { error } = validate({
+				...requiredVars,
+				REGISTRATION_ENABLED: value,
+			});
+			expect(error).toBeUndefined();
+		},
+	);
+
+	it('accepts REGISTRATION_ENABLED that is not set', () => {
+		const { error, value } = validate({ ...requiredVars });
+		expect(error).toBeUndefined();
+		expect(value.REGISTRATION_ENABLED).toBeUndefined();
+	});
+
+	it.each(['yes', 'on', 'enabled'])(
+		'rejects the bad REGISTRATION_ENABLED value "%s"',
+		(value) => {
+			const { error } = validate({
+				...requiredVars,
+				REGISTRATION_ENABLED: value,
+			});
+			expect(error).toBeDefined();
+			expect(error.details.map((d) => d.path[0])).toContain(
+				'REGISTRATION_ENABLED',
+			);
+		},
+	);
+
 	it('rejects a malformed port', () => {
 		const { error } = validate({ ...requiredVars, PORT: 'not-a-port' });
 		expect(error).toBeDefined();

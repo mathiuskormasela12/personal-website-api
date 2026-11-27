@@ -1,14 +1,6 @@
 // ========== User Controller
 // import all modules
-import {
-	Controller,
-	Patch,
-	Post,
-	Request,
-	Param,
-	ParseIntPipe,
-	Body,
-} from '@nestjs/common';
+import { Controller, Patch, Post, Request, Body } from '@nestjs/common';
 import { ForgotPasswordDto, ResetPasswordDto } from './dto';
 import { UserService } from './user.service';
 
@@ -24,12 +16,8 @@ export class UserController {
 		return this.userService.forgotPassword(req, dto);
 	}
 
-	@Patch('user/password/:id')
-	public resetPassword(
-		@Request() req: Request,
-		@Body() dto: ResetPasswordDto,
-		@Param('id', ParseIntPipe) id: number,
-	) {
-		return this.userService.resetPassword(req, dto, id);
+	@Patch('user/password')
+	public resetPassword(@Request() req: Request, @Body() dto: ResetPasswordDto) {
+		return this.userService.resetPassword(req, dto);
 	}
 }

@@ -49,6 +49,18 @@ SWAGGER_ENABLED=true
 
 Leave `SWAGGER_ENABLED` unset or empty in production. A value other than `true`, `false` or empty (for example `yes`) stops the API at boot with a validation error.
 
+## Registration
+
+`POST /api/v1/auth/register` is **closed by default**. It returns `403` with the message `Registration is closed`, so strangers can't create an account. Login is not affected.
+
+To create your own account, open registration for a moment, then close it again:
+
+1. Set `REGISTRATION_ENABLED=true` in `.env` and restart the API.
+2. Register your account.
+3. Remove `REGISTRATION_ENABLED` (or leave it empty) and restart the API.
+
+The value is read when the API starts, so a restart is needed after you change it. Like `SWAGGER_ENABLED`, a value other than `true`, `false` or empty stops the API at boot.
+
 Protected routes expect the JWT in an `x-access-token` header — in Swagger UI, click **Authorize** and paste the token from the login response.
 
 ## Run With Docker Compose
@@ -129,12 +141,13 @@ docker compose -f docker-compose.db.yml up -d
 	}
 	```
 
-- PATCH `/api/v1/user/password/:id` Route for reset the password
+- PATCH `/api/v1/user/password` Route for reset the password. The `token` is the one from the reset link in the email. It works for 15 minutes, and the user is taken from the token.
 
 	Request Body
 
 	```
 	{
+		"token": "the token from the reset link",
 		"password": "your new password",
 		"repeatPassword": "repeat your new password"
 	}

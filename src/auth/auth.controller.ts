@@ -1,14 +1,16 @@
 // ========== Auth Controller
 // import all modules
-import { Body, Controller, Post, Request } from '@nestjs/common';
+import { Body, Controller, Post, Request, UseGuards } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { CreateAccessTokenDto, LoginDto, RegisterDto } from './dto';
+import { RegistrationGuard } from './registration.guard';
 
 @Controller('api/v1')
 export class AuthController {
 	constructor(private authService: AuthService) {}
 
 	@Post('/auth/register')
+	@UseGuards(RegistrationGuard)
 	public register(@Request() req: Request, @Body() dto: RegisterDto) {
 		return this.authService.register(req, dto);
 	}

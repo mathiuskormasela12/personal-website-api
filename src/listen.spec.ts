@@ -27,6 +27,7 @@ const bootApp = async () => {
 
 describe('bootstrap (integration)', () => {
 	const originalSwaggerEnabled = process.env.SWAGGER_ENABLED;
+	const originalRegistrationEnabled = process.env.REGISTRATION_ENABLED;
 
 	afterEach(() => {
 		if (originalSwaggerEnabled === undefined) {
@@ -34,10 +35,16 @@ describe('bootstrap (integration)', () => {
 		} else {
 			process.env.SWAGGER_ENABLED = originalSwaggerEnabled;
 		}
+		if (originalRegistrationEnabled === undefined) {
+			delete process.env.REGISTRATION_ENABLED;
+		} else {
+			process.env.REGISTRATION_ENABLED = originalRegistrationEnabled;
+		}
 	});
 
 	it('listens on 0.0.0.0 at the PORT from the environment', async () => {
 		process.env.SWAGGER_ENABLED = 'true';
+		process.env.REGISTRATION_ENABLED = 'true';
 		const app = await bootApp();
 		const { port, host } = getListenTarget();
 		await app.listen(port, host);

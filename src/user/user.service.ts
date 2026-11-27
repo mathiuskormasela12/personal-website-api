@@ -1,13 +1,6 @@
 // ========== User Service
 // import all modules
-import {
-	Body,
-	HttpStatus,
-	Injectable,
-	Param,
-	ParseIntPipe,
-	Request,
-} from '@nestjs/common';
+import { Body, HttpStatus, Injectable, Request } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/sequelize';
 import * as bcrypt from 'bcryptjs';
@@ -17,6 +10,8 @@ import { UploadService } from 'src/upload/upload.service';
 import { ForgotPasswordDto, ResetPasswordDto } from './dto';
 import { User } from './user.entity';
 import { JwtService } from '@nestjs/jwt';
+
+const PASSWORD_RESET_PURPOSE = 'password-reset';
 
 @Injectable()
 export class UserService {
@@ -49,7 +44,7 @@ export class UserService {
 			}
 
 			const token = this.jwtService.sign(
-				{ id: isExists.id },
+				{ id: isExists.id, purpose: PASSWORD_RESET_PURPOSE },
 				{ secret: this.configService.get('SECRET_KEY'), expiresIn: '15m' },
 			);
 			const link = `${this.configService.get(
@@ -97,9 +92,19 @@ export class UserService {
 	public async resetPassword(
 		@Request() req: Request,
 		@Body() dto: ResetPasswordDto,
-		@Param('id', ParseIntPipe) id: number,
 	) {
 		try {
+			const id = this.getUserIdFromResetToken(dto.token);
+
+			if (id === null) {
+				throw this.responseService.responseGenerator(
+					req,
+					HttpStatus.BAD_REQUEST,
+					false,
+					'The reset link is invalid or has expired',
+				);
+			}
+
 			const user = await this.usersRepository.findByPk(id);
 
 			if (!user) {
@@ -169,6 +174,21 @@ export class UserService {
 			} else {
 				throw this.responseService.response(err);
 			}
+		}
+	}
+
+	private getUserIdFromResetToken(token: string): number | null {
+		try {
+			const { id, purpose } = this.jwtService.verify<{
+				id?: unknown;
+				purpose?: unknown;
+			}>(token, { secret: this.configService.get('SECRET_KEY') });
+
+			return purpose === PASSWORD_RESET_PURPOSE && Number.isInteger(id)
+				? Number(id)
+				: null;
+		} catch {
+			return null;
 		}
 	}
 }

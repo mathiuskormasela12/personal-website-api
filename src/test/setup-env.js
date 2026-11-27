@@ -13,6 +13,11 @@ const requiredEnv = [
 	'JWT_REFRESH_TOKEN_EXPIRES_IN',
 ]
 
+const validDefaults = {
+	JWT_ACCESS_TOKEN_EXPIRES_IN: '1h',
+	JWT_REFRESH_TOKEN_EXPIRES_IN: '7d',
+}
+
 for (const key of requiredEnv) {
-	process.env[key] = process.env[key] || `test-${key}`
+	process.env[key] = process.env[key] || validDefaults[key] || `test-${key}`
 }

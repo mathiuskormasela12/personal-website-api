@@ -13,6 +13,7 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import 'dotenv/config';
 import { parseCorsWhitelist } from './cors/cors.origins';
+import { isEnvFlagEnabled } from './config/env.flags';
 import { AppModule } from './app.module';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
@@ -44,7 +45,7 @@ export function validationExceptionFactory(errors: ValidationError[]) {
 }
 
 export function isSwaggerEnabled(): boolean {
-	return process.env.SWAGGER_ENABLED?.trim().toLowerCase() === 'true';
+	return isEnvFlagEnabled(process.env.SWAGGER_ENABLED);
 }
 
 /** OpenAPI docs + Swagger UI at /api-docs (spec at /api-docs-json), only when SWAGGER_ENABLED is true. */

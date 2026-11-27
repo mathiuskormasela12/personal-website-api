@@ -33,15 +33,23 @@ const usersRepository = {
 	update: jest.fn(),
 } as unknown as typeof User;
 
-const buildService = () =>
+const buildService = (jwt: JwtService = jwtService) =>
 	new UserService(
 		new ResponseService(configService),
 		{} as any, // UploadService is not used by the password flows
 		nodemailerService,
 		configService,
-		jwtService,
+		jwt,
 		usersRepository,
 	);
+
+const realJwt = new JwtService();
+
+const resetToken = (
+	payload: object = { id: 5, purpose: 'password-reset' },
+	secret = configValues.SECRET_KEY,
+	expiresIn: number | `${number}m` = '15m',
+) => realJwt.sign(payload, { secret, expiresIn });
 
 beforeEach(() => {
 	jest.clearAllMocks();
@@ -96,6 +104,21 @@ describe('UserService', () => {
 			expect(link).toMatch(/^http:\/\/localhost:3000\/forgot\?token=.+/);
 		});
 
+		it('signs the reset token for this user and only for password reset', async () => {
+			const service = buildService();
+			(usersRepository.findOne as jest.Mock).mockResolvedValue({
+				id: 5,
+				email: 'a@b.c',
+			});
+
+			await httpBody(service.forgotPassword(req, { email: 'a@b.c' } as any));
+
+			expect(jwtService.sign).toHaveBeenCalledWith(
+				{ id: 5, purpose: 'password-reset' },
+				{ secret: configValues.SECRET_KEY, expiresIn: '15m' },
+			);
+		});
+
 		it('maps mailer failures to a 400 response', async () => {
 			const service = buildService();
 			(usersRepository.findOne as jest.Mock).mockResolvedValue({
@@ -116,32 +139,36 @@ describe('UserService', () => {
 	});
 
 	describe('resetPassword', () => {
-		const dto = { password: 'new-secret', repeatPassword: 'new-secret' };
+		const passwords = { password: 'new-secret', repeatPassword: 'new-secret' };
+		const invalid = {
+			status: HttpStatus.BAD_REQUEST,
+			success: false,
+			message: 'The reset link is invalid or has expired',
+		};
 
-		it('rejects an unknown account id', async () => {
-			const service = buildService();
+		const reset = (token: string, body: object = passwords) =>
+			httpBody(
+				buildService(realJwt).resetPassword(req, { ...body, token } as any),
+			);
+
+		it('rejects an unknown account', async () => {
 			(usersRepository.findByPk as jest.Mock).mockResolvedValue(null);
 
 			await expect(
-				httpBody(service.resetPassword(req, dto as any, 99)),
+				reset(resetToken({ id: 99, purpose: 'password-reset' })),
 			).resolves.toMatchObject({
 				status: HttpStatus.BAD_REQUEST,
 				message: 'The account is not found',
 			});
+			expect(usersRepository.findByPk).toHaveBeenCalledWith(99);
+			expect(usersRepository.update).not.toHaveBeenCalled();
 		});
 
 		it('rejects mismatched passwords', async () => {
-			const service = buildService();
 			(usersRepository.findByPk as jest.Mock).mockResolvedValue({ id: 5 });
 
 			await expect(
-				httpBody(
-					service.resetPassword(
-						req,
-						{ ...dto, repeatPassword: 'nope' } as any,
-						5,
-					),
-				),
+				reset(resetToken(), { ...passwords, repeatPassword: 'nope' }),
 			).resolves.toMatchObject({
 				status: HttpStatus.BAD_REQUEST,
 				message: 'The password and the repeat password do not match',
@@ -149,23 +176,47 @@ describe('UserService', () => {
 			expect(usersRepository.update).not.toHaveBeenCalled();
 		});
 
-		it('stores a hashed password on success', async () => {
-			const service = buildService();
+		it('stores a hashed password for the user in the token', async () => {
 			(usersRepository.findByPk as jest.Mock).mockResolvedValue({ id: 5 });
 			(usersRepository.update as jest.Mock).mockResolvedValue([1]);
 
-			await expect(
-				httpBody(service.resetPassword(req, dto as any, 5)),
-			).resolves.toMatchObject({
+			await expect(reset(resetToken())).resolves.toMatchObject({
 				status: HttpStatus.OK,
 				success: true,
 				message: 'The password has been updated',
 			});
 
+			expect(usersRepository.findByPk).toHaveBeenCalledWith(5);
 			expect(usersRepository.update).toHaveBeenCalledWith(
 				{ password: expect.stringMatching(/^\$2[aby]\$/) },
 				{ where: { id: 5 } },
 			);
+		});
+
+		it.each([
+			['is not a token', () => 'garbage'],
+			['is signed with another secret', () => resetToken(undefined, 'other')],
+			[
+				'is a login token, even when it uses the same secret',
+				() => resetToken({ id: 5, email: 'a@b.c' }),
+			],
+			['has expired', () => resetToken(undefined, undefined, -10)],
+			['has no purpose', () => resetToken({ id: 5 })],
+			[
+				'was made for something else',
+				() => resetToken({ id: 5, purpose: 'login' }),
+			],
+			['has no user id', () => resetToken({ purpose: 'password-reset' })],
+			[
+				'has a user id that is not a whole number',
+				() => resetToken({ id: '5', purpose: 'password-reset' }),
+			],
+		])('rejects a token that %s', async (_, makeToken) => {
+			(usersRepository.findByPk as jest.Mock).mockResolvedValue({ id: 5 });
+
+			await expect(reset(makeToken())).resolves.toEqual(invalid);
+			expect(usersRepository.findByPk).not.toHaveBeenCalled();
+			expect(usersRepository.update).not.toHaveBeenCalled();
 		});
 	});
 });

@@ -3,6 +3,10 @@
 import { IsNotEmpty, IsString, Matches, MinLength } from 'class-validator';
 
 export class ResetPasswordDto {
+	@IsString({ message: 'The token must be a string' })
+	@IsNotEmpty({ message: 'The token is required' })
+	token: string;
+
 	@MinLength(5, { message: 'The password is too short' })
 	@Matches(/([A-Z])/, { message: 'The password is too weak' })
 	@Matches(/([a-z])/, { message: 'The password is too weak' })
